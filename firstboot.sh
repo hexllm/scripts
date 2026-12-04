@@ -9,13 +9,18 @@ readonly NXTRACE_URL="${NXTRACE_URL:-https://nxtrace.org/nt}"
 NXTRACE_TMP=""
 CURRENT_STEP="启动检查"
 CURRENT_COMMAND="脚本启动"
+C_DIM=""
+C_CYAN=""
+C_RED=""
+C_RESET=""
 
 log() {
-    printf '\n[%s] %s\n' "$(date '+%F %T')" "$*"
+    printf '\n%s[%s]%s %s%s%s\n' \
+        "$C_DIM" "$(date '+%F %T')" "$C_RESET" "$C_CYAN" "$*" "$C_RESET"
 }
 
 die() {
-    printf '\n[%s] 部署失败，已停止，不会执行后续步骤。\n' "$SCRIPT_NAME" >&2
+    printf '\n%s[%s] 部署失败，已停止，不会执行后续步骤。%s\n' "$C_RED" "$SCRIPT_NAME" "$C_RESET" >&2
     printf '步骤：%s\n错误：%s\n' "$CURRENT_STEP" "$*" >&2
     exit 1
 }
@@ -49,7 +54,7 @@ on_error() {
 
     # Prevent a second ERR trap while printing the failure details.
     trap - ERR
-    printf '\n[%s] 部署失败，已停止，不会执行后续步骤。\n' "$SCRIPT_NAME" >&2
+    printf '\n%s[%s] 部署失败，已停止，不会执行后续步骤。%s\n' "$C_RED" "$SCRIPT_NAME" "$C_RESET" >&2
     printf '步骤：%s\n步骤命令：%s\n失败位置：%s\n行号：第 %s 行\n退出码：%s\n' \
         "$CURRENT_STEP" "${CURRENT_COMMAND:-未知}" "$trap_command" "$line_number" "$exit_code" >&2
     printf '请修复上述错误后重新运行脚本。\n' >&2
@@ -92,10 +97,17 @@ if ! touch "$LOG_FILE" 2>/dev/null; then
     LOG_FILE="/tmp/firstboot.log"
     touch "$LOG_FILE"
 fi
+exec 3>&1
+if [[ -t 3 ]]; then
+    C_DIM=$'\033[90m'
+    C_CYAN=$'\033[36m'
+    C_RED=$'\033[31m'
+    C_RESET=$'\033[0m'
+fi
 if command -v stdbuf >/dev/null 2>&1; then
-    exec > >(stdbuf -oL tee -a "$LOG_FILE") 2>&1
+    exec > >(stdbuf -oL tee >(sed -u 's/\x1b\[[0-9;]*m//g' >>"$LOG_FILE")) 2>&1
 else
-    exec > >(tee -a "$LOG_FILE") 2>&1
+    exec > >(tee >(sed -u 's/\x1b\[[0-9;]*m//g' >>"$LOG_FILE")) 2>&1
 fi
 
 log "日志文件：$LOG_FILE"
