@@ -179,6 +179,33 @@ run_step "安装常用工具" apt_noninteractive install -y \
     systemd-timesyncd \
     jq
 
+configure_shell_colors() {
+    local bashrc="/root/.bashrc"
+
+    if [[ ! -e "$bashrc" ]]; then
+        : > "$bashrc"
+    fi
+
+    if grep -qF "alias ls='ls --color=auto'" "$bashrc"; then
+        log "root 的 ls 颜色配置已存在，跳过。"
+        return 0
+    fi
+
+    cat >> "$bashrc" <<'EOF'
+
+# firstboot: enable colorized ls/grep
+if [ -x /usr/bin/dircolors ]; then
+    eval "$(dircolors -b)"
+    alias ls='ls --color=auto'
+    alias grep='grep --color=auto'
+    alias ll='ls -alF'
+    alias la='ls -A'
+    alias l='ls -CF'
+fi
+EOF
+    log "已写入 $bashrc 颜色配置（重新登录后生效）。"
+}
+
 configure_bbr() {
     local available current_cc current_qdisc backup_file
 
@@ -234,6 +261,8 @@ configure_bbr() {
     [[ "$current_cc" == "bbr" ]] || die "BBR 未生效，当前拥塞控制算法为：$current_cc"
     [[ "$current_qdisc" == "fq" ]] || die "FQ 未生效，当前默认队列规则为：$current_qdisc"
 }
+
+run_step "配置 root shell 颜色" configure_shell_colors
 
 run_step "配置并验证 BBR + FQ" configure_bbr
 
